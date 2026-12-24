@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Barcode Stock Finder</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{--navy:#13355B;--navy2:#0b2442;--ink:#1c2631;--muted:#6a7684;--line:#dfe5ec;--bg:#f2f5f8;
+  --ok:#17794a;--okbg:#e2f6ea;--okline:#63bd8a;--bad:#b42318;--badbg:#fde6e3;--warn:#8a5a00;--warnbg:#fff1cc;--hl:#fff59d}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:16px;-webkit-text-size-adjust:100%}
+.hidden{display:none !important}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+/* ---------- login ---------- */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--navy),var(--navy2))}
+.loginBox{background:#fff;border-radius:18px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.loginBox h1{margin:0 0 4px;font-size:22px;color:var(--navy)}
+.loginBox p{margin:0 0 18px;color:var(--muted);font-size:14px}
+/* ---------- shell ---------- */
+header{background:var(--navy);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header .brand{font-weight:700;flex:1;letter-spacing:.2px}
+.chip{background:rgba(255,255,255,.16);padding:4px 10px;border-radius:999px;font-size:13px;white-space:nowrap}
+.linkBtn{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:14px}
+nav{display:flex;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:53px;z-index:4;overflow-x:auto}
+nav button{flex:1 0 auto;min-width:84px;border:0;background:none;padding:14px 8px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;font-size:15px}
+nav button.on{color:var(--navy);border-bottom-color:var(--navy)}
+main{padding:14px;max-width:1100px;margin:0 auto}
+h2.sec{font-size:18px;margin:6px 0 10px;color:var(--navy)}
+/* ---------- form controls ---------- */
+.input{width:100%;padding:14px 14px;border:1.5px solid #c8d2dc;border-radius:12px;background:#fff;font-size:17px;outline:none}
+.input:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(19,53,91,.15)}
+.scanRow{display:flex;gap:8px}
+.scanRow .input{flex:1;font-size:18px;font-weight:600;letter-spacing:.3px}
+.btn{border:0;border-radius:12px;padding:14px 16px;font-weight:700;font-size:16px;min-height:50px}
+.btn.primary{background:var(--navy);color:#fff}
+.btn.ghost{background:#eaf0f6;color:var(--navy)}
+.btn.good{background:var(--ok);color:#fff}
+.btn.danger{background:var(--bad);color:#fff}
+.btn.small{padding:8px 12px;font-size:14px;min-height:36px;border-radius:9px}
+.btn:disabled{opacity:.55}
+.btn.full{width:100%}
+.lbl{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.msg{color:var(--bad);font-size:14px;min-height:20px;margin-top:10px}
+/* ---------- cards / banners ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.banner{display:inline-block;font-weight:800;font-size:14px;letter-spacing:.4px;padding:7px 12px;border-radius:9px;margin-bottom:10px}
+.banner.ok{background:var(--okbg);color:var(--ok);border:1.5px solid var(--okline)}
+.banner.bad{background:var(--badbg);color:var(--bad);border:1.5px solid #f0a59d}
+.itemCard{border:2px solid var(--okline);background:linear-gradient(#f5fdf8,#fff)}
+.itemTitle{font-size:20px;margin:2px 0 12px;line-height:1.3}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid>div{background:#f7f9fb;border:1px solid var(--line);border-radius:11px;padding:10px}
+.grid span{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.grid b{font-size:17px;word-break:break-word}
+.loc b{color:var(--navy)}
+.na{color:var(--warn);background:var(--warnbg);border-radius:6px;padding:1px 6px;font-weight:700}
+.counted{background:var(--hl) !important;border-color:#e6d94a !important}
+.qtyRow{display:flex;gap:8px;align-items:center}
+.qtyRow .input{text-align:center;font-size:24px;font-weight:700;padding:10px}
+.step{width:58px;height:58px;border-radius:14px;border:0;background:var(--navy);color:#fff;font-size:26px;font-weight:700;flex:0 0 auto}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btns .btn{flex:1}
+.notfound{border:2px solid #f0a59d;background:#fff7f6}
+.row{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:8px;cursor:pointer}
+.row:active{background:#eef4fa}
+.row .grow{flex:1;min-width:0}
+.row .grow b{display:block;word-break:break-word}
+.small{font-size:13px}
+.muted{color:var(--muted)}
+.results{margin-top:10px}
+/* ---------- tables ---------- */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.toolbar .input{flex:1;min-width:180px;font-size:15px;padding:10px 12px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+.stat span{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.stat b{font-size:20px;color:var(--navy)}
+.tableWrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th{position:sticky;top:0;background:#eef3f8;color:var(--navy);text-align:left;padding:10px;font-size:12px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid #eef1f4;vertical-align:middle}
+tr.void td{color:#9aa4af;text-decoration:line-through}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.void{background:#eceff2;color:#68717c}
+.tag.scan{background:#e4eefc;color:var(--navy)}
+/* ---------- overlays ---------- */
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;z-index:50}
+.spinner{width:44px;height:44px;border:4px solid #c9d4df;border-top-color:var(--navy);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:var(--navy2);color:#fff;padding:13px 18px;border-radius:12px;font-weight:600;max-width:92vw;text-align:center;transition:transform .25s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.bad{background:var(--bad)}
+#camModal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#reader{width:100%;max-width:520px;background:#000;border-radius:14px;overflow:hidden}
+#camModal .btn{margin-top:14px;min-width:160px}
+.foot{color:var(--muted);font-size:12px;text-align:center;margin:26px 0 10px}
+@media (max-width:560px){.grid{grid-template-columns:1fr 1fr}.itemTitle{font-size:18px}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="hidden">
+  <div class="loginBox">
+    <h1>Barcode Stock Finder</h1>
+    <p>Sign in with your username and password.</p>
+    <label class="lbl" for="lUser">Username</label>
+    <input class="input" id="lUser" autocomplete="username" autocapitalize="characters" spellcheck="false">
+    <label class="lbl" for="lPass">Password</label>
+    <input class="input" id="lPass" type="password" autocomplete="current-password">
+    <div style="margin-top:18px"><button class="btn primary full" id="btnLogin">Sign in</button></div>
+    <div class="msg" id="lErr"></div>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <header>
+    <div class="brand">Barcode Stock Finder</div>
+    <span class="chip" id="who"></span>
+    <span class="chip" id="roleChip"></span>
+    <button class="linkBtn" id="btnLogout">Log out</button>
+  </header>
+  <nav>
+    <button data-v="find" class="on">Scan / Find</button>
+    <button data-v="mine">My Found</button>
+    <button data-v="admin" class="adminOnly hidden">Admin</button>
+    <button data-v="account">Password</button>
+  </nav>
+
+  <main>
+    <!-- ---------- FIND ---------- -->
+    <section class="view" id="v-find">
+      <div class="scanRow">
+        <input class="input" id="scanInput" placeholder="Scan barcode or type name / code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+        <button class="btn ghost" id="btnCam" title="Use camera">&#128247;</button>
+      </div>
+      <div class="small muted" style="margin-top:8px">Handheld scanner: scan and it searches automatically. Typing a name shows matches.</div>
+      <div class="results" id="results"></div>
+      <div id="itemCard" class="card itemCard hidden"></div>
+      <div id="notFound" class="card notfound hidden"></div>
+    </section>
+
+    <!-- ---------- MY FOUND ---------- -->
+    <section class="view hidden" id="v-mine">
+      <h2 class="sec">My found items</h2>
+      <div class="toolbar">
+        <input class="input" id="mineFilter" placeholder="Filter by code, name, zone, bin">
+        <button class="btn primary small" id="btnMineXlsx">Download Excel</button>
+        <button class="btn ghost small" id="btnMineRefresh">Refresh</button>
+      </div>
+      <div class="stats" id="mineStats"></div>
+      <div class="tableWrap"><table id="mineTable"></table></div>
+    </section>
+
+    <!-- ---------- ADMIN ---------- -->
+    <section class="view hidden" id="v-admin">
+      <h2 class="sec">Admin dashboard</h2>
+      <div class="card" style="margin-top:0">
+        <span class="lbl" style="margin-top:0">Upload master file (.xlsx)</span>
+        <div class="small muted" style="margin-bottom:10px">Columns: MATERIAL CODE, DESCRIPTION, VALUE, EAN, ZONE, BIN. New materials are added. Existing materials are updated and keep their counted quantity.</div>
+        <input class="input" type="file" id="masterFile" accept=".xlsx,.xls,.csv">
+        <div style="margin-top:12px"><button class="btn primary" id="btnUpload" type="button">Upload to database</button></div>
+        <div class="msg" id="upMsg" style="color:var(--ink)"></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn primary small" id="btnAllXlsx">Download ALL found (Excel)</button>
+        <button class="btn ghost small" id="btnAdminRefresh">Refresh</button>
+      </div>
+      <div class="stats" id="adminStats"></div>
+      <h3 class="sec" style="font-size:15px">Scans per user</h3>
+      <div class="tableWrap"><table id="userTable"></table></div>
+      <h3 class="sec" style="font-size:15px;margin-top:18px">Reset password / enable-disable user</h3>
+      <div class="card" style="margin-top:0">
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div><span>User</span><input class="input" id="rUser" list="userList" autocapitalize="characters" placeholder="USER1"></div>
+          <div><span>New password (min 4)</span><input class="input" id="rPass" type="text" placeholder="new password"></div>
+        </div>
+        <datalist id="userList"></datalist>
+        <div class="btns"><button class="btn primary" id="btnReset">Set password</button><button class="btn ghost" id="btnToggleUser">Enable / Disable</button></div>
+      </div>
+      <h3 class="sec" style="font-size:15px;margin-top:18px">All entries</h3>
+      <div class="toolbar"><input class="input" id="allFilter" placeholder="Filter by user, code, name, zone, bin"></div>
+      <div class="tableWrap"><table id="allTable"></table></div>
+    </section>
+
+    <!-- ---------- ACCOUNT ---------- -->
+    <section class="view hidden" id="v-account">
+      <h2 class="sec">Change my password</h2>
+      <div class="card" style="margin-top:0;max-width:460px">
+        <label class="lbl">Current password</label><input class="input" id="cOld" type="password" autocomplete="current-password">
+        <label class="lbl">New password (min 4)</label><input class="input" id="cNew" type="password" autocomplete="new-password">
+        <label class="lbl">Repeat new password</label><input class="input" id="cNew2" type="password" autocomplete="new-password">
+        <div style="margin-top:16px"><button class="btn primary full" id="btnChangePw">Change password</button></div>
+        <div class="msg" id="cErr"></div>
+      </div>
+    </section>
+
+    <div class="foot">Barcode Stock Finder &middot; data is stored in the master Google Sheet</div>
+  </main>
+</div>
+
+<!-- camera -->
+<div id="camModal" class="hidden">
+  <div id="reader"></div>
+  <button class="btn ghost" id="btnCamClose">Close camera</button>
+  <div class="small" style="color:#ddd;margin-top:10px;text-align:center;max-width:420px">Hold the barcode inside the frame. If the camera does not open, use the handheld scanner or open the app in a new tab.</div>
+</div>
+
+<div id="busy" class="hidden"><div class="spinner"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ======================= state & helpers ======================= */
+var $ = function (id) { return document.getElementById(id); };
+var S = { token: null, user: null, role: null, item: null, method: 'SCAN', mine: [], all: [], busy: 0, qr: null, scanT: null, searchSeq: 0 };
+
+function esc(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+/* screen: #N/A when missing (as requested) */
+function locScreen(v) { return (v && v !== 'N/A') ? esc(v) : '<span class="na">#N/A</span>'; }
+/* excel: N/A when missing (as requested) */
+function locXls(v) { return (v && v !== 'N/A') ? v : 'N/A'; }
+
+/* ---- API connection: paste your Apps Script Web app URL here ---- */
+var API_URL = 'https://script.google.com/macros/s/AKfycbx3I8WoZQw_P-0eptfpS6Ls-xq7nC4X72-rPvog0Q074IVsu7nkskKP6zloUKAgapYqOQ/exec';
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!API_URL || API_URL.indexOf('PASTE_') === 0) {
+    return Promise.reject(new Error('API_URL is not set. Paste your Apps Script Web app URL in index.html.'));
+  }
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fn, args: args })
+  }).then(function (res) {
+    return res.json();
+  }, function () {
+    throw new Error('Cannot reach the server. Check internet and the API_URL.');
+  }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'Request failed.');
+    return j.result;
+  });
+}
+
+function busy(on) {
+  S.busy = Math.max(0, S.busy + (on ? 1 : -1));
+  $('busy').classList.toggle('hidden', S.busy === 0);
+}
+
+/* api(): shows errors as a toast and re-throws so callers can stop */
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  busy(true);
+  return call.apply(null, [fn].concat(args)).then(function (r) { busy(false); return r; }, function (e) {
+    busy(false);
+    if (/Session expired/i.test(e.message)) { toast('Session expired. Please sign in again.', true); logoutLocal(); }
+    else toast(e.message, true);
+    throw e;
+  });
+}
+
+var toastT = null;
+function toast(msg, bad) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastT);
+  toastT = setTimeout(function () { t.className = ''; }, 3200);
+}
+
+function saveSession() {
+  try { sessionStorage.setItem('bsf', JSON.stringify({ token: S.token, user: S.user, role: S.role })); } catch (e) {}
+}
+function loadSession() {
+  try { return JSON.parse(sessionStorage.getItem('bsf') || 'null'); } catch (e) { return null; }
+}
+
+/* ======================= auth ======================= */
+function showLogin() {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  setTimeout(function () { $('lUser').focus(); }, 60);
+}
+function showApp() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('who').textContent = S.user;
+  $('roleChip').textContent = S.role === 'ADMIN' ? 'Administrator' : 'User';
+  document.querySelectorAll('.adminOnly').forEach(function (el) { el.classList.toggle('hidden', S.role !== 'ADMIN'); });
+  go('find');
+}
+function go(view) {
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === view); });
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('hidden', v.id !== 'v-' + view); });
+  if (view === 'find') focusScan();
+  if (view === 'mine') loadMine();
+  if (view === 'admin') loadAdmin();
+}
+
+function doLogin() {
+  var u = $('lUser').value.trim(), p = $('lPass').value;
+  $('lErr').textContent = '';
+  if (!u || !p) { $('lErr').textContent = 'Enter your username and password.'; return; }
+  api('login', u, p).then(function (r) {
+    if (!r.ok) { $('lErr').textContent = r.error; return; }
+    S.token = r.token; S.user = r.user; S.role = r.role;
+    saveSession();
+    $('lPass').value = '';
+    showApp();
+  }, function () {});
+}
+
+function doLogout() {
+  var t = S.token;
+  logoutLocal();
+  if (t) call('logout', t).catch(function () {});
+}
+function logoutLocal() {
+  S.token = null; S.user = null; S.role = null; S.item = null; S.mine = []; S.all = [];
+  try { sessionStorage.removeItem('bsf'); } catch (e) {}
+  showLogin();
+}
+
+/* ======================= find / scan ======================= */
+function focusScan() {
+  var el = $('scanInput');
+  if (el && $('v-find') && !$('v-find').classList.contains('hidden')) el.focus();
+}
+
+function hideItem() { $('itemCard').classList.add('hidden'); $('itemCard').innerHTML = ''; S.item = null; }
+function hideNotFound() { $('notFound').classList.add('hidden'); $('notFound').innerHTML = ''; }
+function clearFind() {
+  $('scanInput').value = ''; $('results').innerHTML = '';
+  hideItem(); hideNotFound(); focusScan();
+}
+
+function onType() {
+  var q = $('scanInput').value.trim();
+  clearTimeout(S.scanT);
+  if (q.length < 2) { $('results').innerHTML = ''; return; }
+  S.scanT = setTimeout(function () {
+    var seq = ++S.searchSeq;
+    api('searchItems', S.token, q).then(function (list) {
+      if (seq !== S.searchSeq) return;
+      renderResults(list, q);
+    }, function () {});
+  }, 350);
+}
+
+function renderResults(list, q) {
+  var box = $('results');
+  if (!list.length) {
+    box.innerHTML = '<div class="card notfound" style="margin-top:10px"><span class="banner bad">NOT AVAILABLE IN MASTER FILE</span><div class="small">No item matches <b>' + esc(q) + '</b>.</div></div>';
+    return;
+  }
+  var head = '<div class="small muted" style="margin-top:10px">' + list.length + ' match' + (list.length === 1 ? '' : 'es') +
+    (list.length >= 60 ? ' (first 60 shown, type more to narrow)' : '') + ' &middot; tap an item</div>';
+  box.innerHTML = head + list.map(function (it, i) {
+    return '<div class="row" data-i="' + i + '"><div class="grow"><b>' + esc(it.description) + '</b>' +
+      '<div class="small muted">Code ' + esc(it.code) + ' &middot; EAN ' + esc(it.ean) + '</div></div>' +
+      '<div class="small loc" style="text-align:right;white-space:nowrap"><div>Zone ' + locScreen(it.zone) + '</div><div>Bin ' + locScreen(it.bin) + '</div></div></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.row'), function (el) {
+    el.onclick = function () {
+      var it = list[Number(el.getAttribute('data-i'))];
+      $('scanInput').value = '';
+      box.innerHTML = '';
+      showItem(it, 'SEARCH');
+    };
+  });
+}
+
+/* submit = Enter from keyboard or handheld scanner */
+function submitQuery(q, method) {
+  q = (q || '').trim();
+  if (!q) return;
+  clearTimeout(S.scanT);
+  $('results').innerHTML = '';
+  hideNotFound();
+  api('findItem', S.token, q).then(function (exact) {
+    if (exact) { $('scanInput').value = ''; showItem(exact, method || 'SCAN'); return null; }
+    return api('searchItems', S.token, q).then(function (list) {
+      if (list.length === 1) { $('scanInput').value = ''; showItem(list[0], 'SEARCH'); return; }
+      if (list.length === 0) { showNotFound(q); return; }
+      hideItem();
+      renderResults(list, q);
+    });
+  }).catch(function () {});
+}
+
+function showItem(it, method) {
+  S.item = it; S.method = method;
+  hideNotFound();
+  $('results').innerHTML = '';
+  var c = $('itemCard');
+  c.classList.remove('hidden');
+  c.innerHTML =
+    '<span class="banner ok">&#10004; AVAILABLE IN MASTER FILE</span>' +
+    '<h2 class="itemTitle">' + esc(it.description) + '</h2>' +
+    '<div class="grid">' +
+      '<div><span>Material code</span><b>' + esc(it.code) + '</b></div>' +
+      '<div><span>EAN / barcode</span><b>' + esc(it.ean) + '</b></div>' +
+      '<div class="loc"><span>Zone</span><b>' + locScreen(it.zone) + '</b></div>' +
+      '<div class="loc"><span>Bin</span><b>' + locScreen(it.bin) + '</b></div>' +
+      '<div><span>Value</span><b>' + (it.value === '' ? '<span class="na">#N/A</span>' : esc(it.value)) + '</b></div>' +
+      '<div class="counted"><span>Counted so far</span><b>' + esc(it.counted) + '</b></div>' +
+    '</div>' +
+    '<label class="lbl" for="qty">Quantity found</label>' +
+    '<div class="qtyRow"><button class="step" id="qMinus" type="button">&minus;</button>' +
+      '<input class="input" id="qty" type="number" inputmode="numeric" min="1" max="999999" value="1">' +
+      '<button class="step" id="qPlus" type="button">+</button></div>' +
+    '<label class="lbl" for="note">Note (optional)</label>' +
+    '<input class="input" id="note" maxlength="200" placeholder="e.g. damaged box, second shelf">' +
+    '<div class="btns"><button class="btn ghost" id="btnCancel" type="button">Cancel</button>' +
+      '<button class="btn good" id="btnSave" type="button">Save to found list</button></div>';
+
+  $('qMinus').onclick = function () { var q = $('qty'); q.value = Math.max(1, (parseInt(q.value, 10) || 1) - 1); };
+  $('qPlus').onclick = function () { var q = $('qty'); q.value = Math.min(999999, (parseInt(q.value, 10) || 0) + 1); };
+  $('btnCancel').onclick = clearFind;
+  $('btnSave').onclick = saveFound;
+  $('qty').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); saveFound(); } };
+  setTimeout(function () { $('qty').focus(); $('qty').select(); }, 30);
+  c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showNotFound(q) {
+  hideItem();
+  var n = $('notFound');
+  n.classList.remove('hidden');
+  n.innerHTML = '<span class="banner bad">&#10006; NOT AVAILABLE IN MASTER FILE</span>' +
+    '<div>No item matches <b>' + esc(q) + '</b>. Check the barcode, or search by name.</div>';
+  $('scanInput').value = '';
+  focusScan();
+}
+
+function saveFound() {
+  if (!S.item) return;
+  var qty = parseInt($('qty').value, 10);
+  if (!(qty > 0)) { toast('Enter a quantity of 1 or more.', true); $('qty').focus(); return; }
+  var btn = $('btnSave');
+  btn.disabled = true;
+  api('recordFound', S.token, S.item.code, qty, S.method, $('note') ? $('note').value.trim() : '').then(function (r) {
+    toast('Saved: ' + r.qty + ' x ' + r.description.slice(0, 40) + ' | total counted ' + r.counted);
+    clearFind();
+  }, function () { btn.disabled = false; });
+}
+
+/* ======================= camera (optional) ======================= */
+function openCamera() {
+  if (!window.Html5Qrcode) { toast('Camera library not loaded. Check internet and use the handheld scanner.', true); return; }
+  $('camModal').classList.remove('hidden');
+  var formats = null;
+  try {
+    var F = Html5QrcodeSupportedFormats;
+    formats = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.QR_CODE];
+  } catch (e) { formats = null; }
+  S.qr = new Html5Qrcode('reader');
+  var cfg = { fps: 10, qrbox: { width: 280, height: 150 } };
+  if (formats) cfg.formatsToSupport = formats;
+  S.qr.start({ facingMode: 'environment' }, cfg, function (text) {
+    if (navigator.vibrate) navigator.vibrate(60);
+    closeCamera();
+    submitQuery(text, 'SCAN');
+  }, function () {}).catch(function () {
+    toast('Camera could not start. Use the handheld scanner, or open the app in a new tab.', true);
+    closeCamera();
+  });
+}
+function closeCamera() {
+  $('camModal').classList.add('hidden');
+  if (S.qr) {
+    var q = S.qr; S.qr = null;
+    q.stop().then(function () { q.clear(); }).catch(function () {});
+  }
+}
+
+/* ======================= my found ======================= */
+function loadMine() {
+  api('listFound', S.token, 'MINE').then(function (rows) { S.mine = rows; renderMine(); }, function () {});
+}
+function loadAdmin() {
+  api('listFound', S.token, 'ALL').then(function (rows) { S.all = rows; renderAdmin(); }, function () {});
+  api('listUsers', S.token).then(function (users) {
+    $('userList').innerHTML = users.map(function (u) { return '<option value="' + esc(u.username) + '">'; }).join('');
+    S.users = users;
+  }, function () {});
+}
+
+function filterRows(rows, text) {
+  var t = (text || '').trim().toLowerCase();
+  if (!t) return rows;
+  return rows.filter(function (r) {
+    return [r.user, r.code, r.description, r.ean, r.zone, r.bin, r.status, r.note].join(' ').toLowerCase().indexOf(t) !== -1;
+  });
+}
+
+function totals(rows) {
+  var live = rows.filter(function (r) { return r.status !== 'VOID'; });
+  var codes = {};
+  live.forEach(function (r) { codes[r.code] = 1; });
+  return { lines: live.length, qty: live.reduce(function (a, r) { return a + r.qty; }, 0), items: Object.keys(codes).length };
+}
+
+function statBox(label, value) { return '<div class="stat"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
+
+function tableHtml(rows, adminView) {
+  var head = '<tr><th>Date &amp; time</th>' + (adminView ? '<th>User</th>' : '') +
+    '<th>Code</th><th>Description</th><th>Zone</th><th>Bin</th><th>Qty</th><th>Method</th><th>Status</th><th></th></tr>';
+  var body = rows.map(function (r) {
+    var isVoid = r.status === 'VOID';
+    var canVoid = !isVoid && (S.role === 'ADMIN' || r.user === S.user);
+    return '<tr class="' + (isVoid ? 'void' : '') + '">' +
+      '<td>' + esc(r.dateTime) + '</td>' + (adminView ? '<td>' + esc(r.user) + '</td>' : '') +
+      '<td>' + esc(r.code) + '</td><td>' + esc(r.description) + '</td>' +
+      '<td>' + locScreen(r.zone) + '</td><td>' + locScreen(r.bin) + '</td>' +
+      '<td><b>' + esc(r.qty) + '</b></td>' +
+      '<td><span class="tag scan">' + esc(r.method) + '</span></td>' +
+      '<td><span class="tag ' + (isVoid ? 'void' : 'ok') + '">' + (isVoid ? 'VOID' : 'AVAILABLE') + '</span></td>' +
+      '<td>' + (canVoid ? '<button class="btn danger small" data-void="' + esc(r.id) + '">Void</button>' : '') + '</td></tr>';
+  }).join('');
+  return head + body;
+}
+
+function wireVoid(table) {
+  Array.prototype.forEach.call(table.querySelectorAll('button[data-void]'), function (b) {
+    b.onclick = function () {
+      if (b.getAttribute('data-armed') !== '1') {
+        b.setAttribute('data-armed', '1');
+        b.textContent = 'Confirm';
+        setTimeout(function () { b.setAttribute('data-armed', '0'); b.textContent = 'Void'; }, 4000);
+        return;
+      }
+      api('voidFound', S.token, b.getAttribute('data-void')).then(function () {
+        toast('Entry voided and removed from the count.');
+        if (!$('v-mine').classList.contains('hidden')) loadMine();
+        if (!$('v-admin').classList.contains('hidden')) loadAdmin();
+      }, function () {});
+    };
+  });
+}
+
+function renderMine() {
+  var rows = filterRows(S.mine, $('mineFilter').value);
+  var t = totals(S.mine);
+  $('mineStats').innerHTML = statBox('Lines', t.lines) + statBox('Items', t.items) + statBox('Total qty', t.qty);
+  $('mineTable').innerHTML = rows.length ? tableHtml(rows, false) : '<tr><td class="muted" style="padding:20px">No found items yet. Scan or search an item and save its quantity.</td></tr>';
+  wireVoid($('mineTable'));
+}
+
+function renderAdmin() {
+  var rows = filterRows(S.all, $('allFilter').value);
+  var t = totals(S.all);
+  $('adminStats').innerHTML = statBox('Lines', t.lines) + statBox('Distinct items', t.items) + statBox('Total qty', t.qty) + statBox('Users active', userSummary(S.all).length);
+  var sum = userSummary(S.all);
+  $('userTable').innerHTML = '<tr><th>User</th><th>Lines</th><th>Distinct items</th><th>Total qty</th><th>Last activity</th></tr>' +
+    (sum.length ? sum.map(function (u) {
+      return '<tr><td><b>' + esc(u.user) + '</b></td><td>' + u.lines + '</td><td>' + u.items + '</td><td>' + u.qty + '</td><td>' + esc(u.last) + '</td></tr>';
+    }).join('') : '<tr><td class="muted" style="padding:18px">No activity yet.</td></tr>');
+  $('allTable').innerHTML = rows.length ? tableHtml(rows, true) : '<tr><td class="muted" style="padding:20px">No entries.</td></tr>';
+  wireVoid($('allTable'));
+}
+
+function userSummary(rows) {
+  var map = {};
+  rows.forEach(function (r) {
+    if (r.status === 'VOID') return;
+    var u = map[r.user] || (map[r.user] = { user: r.user, lines: 0, qty: 0, codes: {}, items: 0, last: '' });
+    u.lines++; u.qty += r.qty; if (!u.codes[r.code]) { u.codes[r.code] = 1; u.items++; }
+    if (!u.last) u.last = r.dateTime;
+  });
+  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.lines - a.lines; });
+}
+
+/* ======================= Excel download ======================= */
+function exportXlsx(rows, scopeLabel, fileName) {
+  if (typeof XLSX === 'undefined') { toast('Excel library not loaded. Check internet connection.', true); return; }
+  var live = rows.filter(function (r) { return r.status !== 'VOID'; });
+  if (!live.length) { toast('Nothing to export yet.', true); return; }
+
+  var total = live.reduce(function (a, r) { return a + r.qty; }, 0);
+  var grand = live.reduce(function (a, r) { return a + r.qty * (r.value || 0); }, 0);
+  var top = [
+    ['BARCODE STOCK FINDER - FOUND ITEMS REPORT'],
+    ['Scope', scopeLabel],
+    ['Generated', new Date().toLocaleString()],
+    ['Total lines', live.length],
+    ['Total quantity', total],
+    ['Total net value', grand],
+    []
+  ];
+  var head = ['#', 'MATERIAL CODE', 'DESCRIPTION', 'EAN', 'ZONE', 'BIN', 'UNIT VALUE', 'QTY', 'NET VALUE', 'STATUS', 'DATE & TIME', 'SCANNED BY', 'METHOD', 'NOTE'];
+  var body = live.map(function (r, i) {
+    return [i + 1, r.code, r.description, r.ean, locXls(r.zone), locXls(r.bin), r.value || 0, r.qty, 0, 'AVAILABLE', r.dateTime, r.user, r.method, r.note || ''];
+  });
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet(top.concat([head], body));
+
+  /* live total row using a SUM formula */
+  var firstData = top.length + 2;              // 1-based excel row of first data line
+  var lastData = top.length + 1 + body.length; // 1-based excel row of last data line
+  var totRow = lastData + 1;
+  /* NET VALUE per line = QTY x UNIT VALUE (live formula, column I) */
+  for (var k = 0; k < body.length; k++) {
+    var xr = firstData + k;
+    ws['I' + xr] = { t: 'n', f: 'H' + xr + '*G' + xr, v: (live[k].value || 0) * live[k].qty };
+  }
+  XLSX.utils.sheet_add_aoa(ws, [['', '', '', '', '', 'TOTAL', '', '', '']], { origin: { r: totRow - 1, c: 0 } });
+  ws['H' + totRow] = { t: 'n', f: 'SUM(H' + firstData + ':H' + lastData + ')', v: total };
+  ws['I' + totRow] = { t: 'n', f: 'SUM(I' + firstData + ':I' + lastData + ')', v: grand };
+
+  ws['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 44 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 9 }, { wch: 14 }, { wch: 11 }, { wch: 18 }, { wch: 14 }, { wch: 11 }, { wch: 28 }];
+  ws['!freeze'] = { xSplit: 0, ySplit: top.length + 1 };
+  XLSX.utils.book_append_sheet(wb, ws, 'FOUND ITEMS');
+
+  /* summary by item */
+  var byCode = {};
+  live.forEach(function (r) {
+    var k = r.code;
+    var s = byCode[k] || (byCode[k] = { code: r.code, description: r.description, ean: r.ean, value: r.value || 0, zone: locXls(r.zone), bin: locXls(r.bin), qty: 0, scans: 0 });
+    s.qty += r.qty; s.scans++;
+  });
+  var keys = Object.keys(byCode).sort();
+  var sumRows = keys.map(function (k, i) {
+    var s = byCode[k], xr = i + 2;
+    return [s.code, s.description, s.ean, s.zone, s.bin, s.value, s.qty, { t: 'n', f: 'F' + xr + '*G' + xr, v: s.value * s.qty }, s.scans, 'AVAILABLE'];
+  });
+  var sumHead = ['MATERIAL CODE', 'DESCRIPTION', 'EAN', 'ZONE', 'BIN', 'UNIT VALUE', 'TOTAL QTY', 'NET VALUE', 'SCANS', 'STATUS'];
+  var ws2 = XLSX.utils.aoa_to_sheet([sumHead].concat(sumRows.map(function (row) {
+    return row.map(function (c) { return (c && typeof c === 'object') ? c.v : c; });
+  })));
+  keys.forEach(function (k, i) {
+    var xr = i + 2, s = byCode[k];
+    ws2['H' + xr] = { t: 'n', f: 'F' + xr + '*G' + xr, v: s.value * s.qty };
+  });
+  var sl = keys.length + 1;
+  ws2['A' + (sl + 1)] = { t: 's', v: 'TOTAL' };
+  ws2['G' + (sl + 1)] = { t: 'n', f: 'SUM(G2:G' + sl + ')', v: total };
+  ws2['H' + (sl + 1)] = { t: 'n', f: 'SUM(H2:H' + sl + ')', v: grand };
+  ws2['!ref'] = 'A1:J' + (sl + 1);
+  ws2['!cols'] = [{ wch: 14 }, { wch: 44 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 14 }, { wch: 8 }, { wch: 11 }];
+  ws2['!freeze'] = { xSplit: 0, ySplit: 1 };
+  XLSX.utils.book_append_sheet(wb, ws2, 'SUMMARY BY ITEM');
+
+  var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  var blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+  toast('Excel downloaded: ' + live.length + ' lines.');
+}
+
+function stamp() {
+  var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+}
+
+/* ======================= master upload (admin) ======================= */
+function readMasterFile(file) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function (e) {
+      try {
+        var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        var hi = -1, cols = {};
+        for (var i = 0; i < Math.min(aoa.length, 10); i++) {
+          var names = aoa[i].map(function (x) { return String(x).trim().toUpperCase(); });
+          if (names.indexOf('MATERIAL CODE') !== -1 && names.indexOf('DESCRIPTION') !== -1) {
+            hi = i;
+            names.forEach(function (n, j) { if (n && cols[n] === undefined) cols[n] = j; });
+            break;
+          }
+        }
+        if (hi < 0) { reject(new Error('Header row not found. Columns MATERIAL CODE and DESCRIPTION are required.')); return; }
+        var clean = function (v) { var s = String(v === null || v === undefined ? '' : v).trim(); return /^#?\s*N\/?A$/i.test(s) ? '' : s; };
+        var out = [];
+        for (var r = hi + 1; r < aoa.length; r++) {
+          var row = aoa[r];
+          var code = row[cols['MATERIAL CODE']];
+          if (code === '' || code === null || code === undefined) continue;
+          var num = (typeof code === 'number') ? String(Math.round(code)) : String(code).trim();
+          if (!num) continue;
+          var ean = cols['EAN'] !== undefined ? row[cols['EAN']] : '';
+          if (typeof ean === 'number') ean = String(Math.round(ean));
+          out.push({
+            code: num,
+            description: cols['DESCRIPTION'] !== undefined ? clean(row[cols['DESCRIPTION']]) : '',
+            value: cols['VALUE'] !== undefined ? row[cols['VALUE']] : '',
+            ean: clean(ean),
+            zone: cols['ZONE'] !== undefined ? clean(row[cols['ZONE']]) : '',
+            bin: cols['BIN'] !== undefined ? clean(row[cols['BIN']]) : ''
+          });
+        }
+        resolve(out);
+      } catch (err) { reject(err); }
+    };
+    fr.onerror = function () { reject(new Error('Could not read the file.')); };
+    fr.readAsArrayBuffer(file);
+  });
+}
+
+async function doUpload() {
+  var f = $('masterFile').files[0];
+  if (!f) { toast('Choose the Excel file first.', true); return; }
+  if (typeof XLSX === 'undefined') { toast('Excel library not loaded. Check internet.', true); return; }
+  var btn = $('btnUpload');
+  btn.disabled = true;
+  $('upMsg').textContent = 'Reading file...';
+  try {
+    var rows = await readMasterFile(f);
+    if (!rows.length) throw new Error('No item rows found in the file.');
+    var CH = 1000, added = 0, updated = 0;
+    for (var s = 0; s < rows.length; s += CH) {
+      $('upMsg').textContent = 'Uploading ' + Math.min(s + CH, rows.length) + ' of ' + rows.length + ' items...';
+      var r = await api('importMasterRows', S.token, rows.slice(s, s + CH));
+      added += r.added; updated += r.updated;
+    }
+    $('upMsg').textContent = 'Done. ' + rows.length + ' items processed: ' + added + ' added, ' + updated + ' updated.';
+    toast('Master file uploaded.');
+    $('masterFile').value = '';
+  } catch (e) {
+    $('upMsg').textContent = 'Upload failed: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ======================= admin actions ======================= */
+function doReset() {
+  var u = $('rUser').value.trim().toUpperCase(), p = $('rPass').value;
+  if (!u) { toast('Enter the username.', true); return; }
+  if (p.length < 4) { toast('New password must be at least 4 characters.', true); return; }
+  api('adminResetPassword', S.token, u, p).then(function () {
+    toast('Password set for ' + u + '.');
+    $('rPass').value = '';
+  }, function () {});
+}
+
+function doToggleUser() {
+  var u = $('rUser').value.trim().toUpperCase();
+  if (!u) { toast('Enter the username.', true); return; }
+  var info = (S.users || []).filter(function (x) { return x.username === u; })[0];
+  var next = info ? !info.active : false;
+  api('setUserActive', S.token, u, next).then(function () {
+    toast(u + (next ? ' enabled.' : ' disabled.'));
+    api('listUsers', S.token).then(function (users) { S.users = users; }, function () {});
+  }, function () {});
+}
+
+/* ======================= account ======================= */
+function doChangePw() {
+  var o = $('cOld').value, n = $('cNew').value, n2 = $('cNew2').value;
+  $('cErr').textContent = '';
+  if (n.length < 4) { $('cErr').textContent = 'New password must be at least 4 characters.'; return; }
+  if (n !== n2) { $('cErr').textContent = 'New passwords do not match.'; return; }
+  api('changePassword', S.token, o, n).then(function () {
+    toast('Password changed.');
+    $('cOld').value = ''; $('cNew').value = ''; $('cNew2').value = '';
+  }, function (e) { $('cErr').textContent = e.message; });
+}
+
+/* ======================= wiring ======================= */
+function bind() {
+  $('btnLogin').onclick = doLogin;
+  $('lPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  $('lUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('lPass').focus(); });
+  $('btnLogout').onclick = doLogout;
+
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.onclick = function () { go(b.getAttribute('data-v')); };
+  });
+
+  $('scanInput').addEventListener('input', onType);
+  $('scanInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); submitQuery($('scanInput').value); }
+  });
+  $('btnCam').onclick = openCamera;
+  $('btnCamClose').onclick = closeCamera;
+
+  $('mineFilter').addEventListener('input', renderMine);
+  $('btnMineRefresh').onclick = loadMine;
+  $('btnMineXlsx').onclick = function () { exportXlsx(S.mine, S.user + ' (own entries)', 'Found_' + S.user + '_' + stamp() + '.xlsx'); };
+
+  $('allFilter').addEventListener('input', renderAdmin);
+  $('btnAdminRefresh').onclick = loadAdmin;
+  $('btnAllXlsx').onclick = function () { exportXlsx(S.all, 'ALL users', 'Found_ALL_' + stamp() + '.xlsx'); };
+  $('btnReset').onclick = doReset;
+  $('btnUpload').onclick = doUpload;
+  $('btnToggleUser').onclick = doToggleUser;
+
+  $('btnChangePw').onclick = doChangePw;
+}
+
+function init() {
+  bind();
+  var s = loadSession();
+  if (s && s.token) {
+    call('whoami', s.token).then(function (me) {
+      S.token = s.token; S.user = me.user; S.role = me.role;
+      showApp();
+    }, function () { showLogin(); });
+  } else {
+    showLogin();
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+</script>
+</body>
+</html>
